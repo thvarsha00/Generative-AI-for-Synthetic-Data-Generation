@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Synthetic Data Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0F1420;
+    --panel:#171E2E;
+    --panel-2:#1E2740;
+    --line:#2A3450;
+    --ink:#EDEFF4;
+    --ink-dim:#9AA4BE;
+    --real:#34D8B8;
+    --real-dim:#1B4B44;
+    --syn:#FFB454;
+    --syn-dim:#5A4425;
+    --danger:#FF6B6B;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    line-height:1.6;
+  }
+  .wrap{max-width:980px;margin:0 auto;padding:40px 24px 80px;}
+  h1,h2,h3{font-family:'Space Grotesk',sans-serif;font-weight:600;margin:0;}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+
+  /* Hero */
+  .hero{display:flex;align-items:center;gap:28px;padding:32px 0 40px;border-bottom:1px solid var(--line);margin-bottom:36px;}
+  .hero h1{font-size:30px;letter-spacing:-0.01em;}
+  .hero p{color:var(--ink-dim);margin:8px 0 0;font-size:15px;max-width:440px;}
+  .signature{width:180px;height:120px;flex-shrink:0;}
+
+  .eyebrow{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:var(--ink-dim);margin-bottom:6px;}
+
+  section{margin-bottom:36px;}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:26px;}
+
+  .dropzone{
+    border:1.5px dashed var(--line);
+    border-radius:12px;
+    padding:36px 20px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s, background .15s;
+  }
+  .dropzone:hover, .dropzone.drag{border-color:var(--real);background:var(--panel-2);}
+  .dropzone input{display:none;}
+  .dz-title{font-size:15px;font-weight:500;}
+  .dz-sub{color:var(--ink-dim);font-size:13px;margin-top:6px;}
+
+  .btn{
+    font-family:'Inter',sans-serif;
+    font-size:14px;font-weight:500;
+    border-radius:8px;border:1px solid var(--line);
+    padding:10px 18px;cursor:pointer;
+    background:var(--panel-2);color:var(--ink);
+    transition:border-color .15s, transform .1s;
+  }
+  .btn:hover{border-color:var(--ink-dim);}
+  .btn:active{transform:scale(0.98);}
+  .btn-primary{background:var(--real);color:#052B24;border-color:var(--real);font-weight:600;}
+  .btn-primary:hover{background:#2ec2a4;}
+  .btn-primary:disabled{opacity:0.4;cursor:not-allowed;}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;}
+
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;}
+  th{color:var(--ink-dim);font-weight:500;font-family:'IBM Plex Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;}
+  .table-scroll{overflow-x:auto;border-radius:8px;}
+
+  .stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:16px;}
+  .stat-card{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;}
+  .stat-card .name{font-size:12px;color:var(--ink-dim);margin-bottom:4px;}
+  .stat-card .val{font-family:'IBM Plex Mono',monospace;font-size:13px;}
+
+  .control{margin-bottom:18px;}
+  .control label{display:flex;justify-content:space-between;font-size:13px;color:var(--ink-dim);margin-bottom:8px;}
+  .control label span.val{color:var(--ink);font-family:'IBM Plex Mono',monospace;}
+  input[type=range]{width:100%;accent-color:var(--real);}
+  input[type=number]{
+    background:var(--panel-2);border:1px solid var(--line);color:var(--ink);
+    border-radius:8px;padding:8px 10px;font-family:'IBM Plex Mono',monospace;font-size:13px;width:120px;
+  }
+
+  .legend{display:flex;gap:20px;align-items:center;margin-bottom:14px;font-size:13px;color:var(--ink-dim);}
+  .legend span{display:flex;align-items:center;gap:6px;}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block;}
+  .dot.real{background:var(--real);}
+  .dot.syn{background:transparent;border:2px solid var(--syn);}
+
+  select{
+    background:var(--panel-2);border:1px solid var(--line);color:var(--ink);
+    border-radius:8px;padding:8px 10px;font-family:'Inter',sans-serif;font-size:13px;
+  }
+
+  .score-row{display:flex;align-items:center;gap:20px;margin-bottom:20px;}
+  .score-big{font-family:'Space Grotesk',sans-serif;font-size:40px;font-weight:700;color:var(--real);}
+  .score-label{color:var(--ink-dim);font-size:13px;max-width:320px;}
+
+  .hidden{display:none !important;}
+  .empty{color:var(--ink-dim);font-size:14px;text-align:center;padding:20px 0;}
+  canvas{max-height:280px;}
+  .note{font-size:12px;color:var(--ink-dim);margin-top:14px;line-height:1.6;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <div>
+      <div class="eyebrow">Data analytics · generative AI</div>
+      <h1>Synthetic Data Lab</h1>
+      <p>Upload a real dataset, generate a statistically matched synthetic twin, and compare the two side by side.</p>
+    </div>
+    <svg class="signature" viewBox="0 0 180 120">
+      <g id="sig-real"></g>
+      <g id="sig-syn"></g>
+    </svg>
+  </div>
+
+  <section>
+    <div class="eyebrow">Step 1 — Load data</div>
+    <div class="panel">
+      <div class="dropzone" id="dropzone">
+        <div class="dz-title">Drop a CSV here, or click to browse</div>
+        <div class="dz-sub">Or try it instantly with a built-in sample dataset</div>
+        <input type="file" id="fileInput" accept=".csv">
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="sampleBtn">Load sample dataset</button>
+        <span id="fileStatus" class="dz-sub" style="align-self:center;"></span>
+      </div>
+    </div>
+  </section>
+
+  <section id="previewSection" class="hidden">
+    <div class="eyebrow">Step 2 — Real data preview</div>
+    <div class="panel">
+      <div class="table-scroll">
+        <table id="previewTable"></table>
+      </div>
+      <div class="stat-grid" id="statGrid"></div>
+    </div>
+  </section>
+
+  <section id="controlSection" class="hidden">
+    <div class="eyebrow">Step 3 — Generate synthetic data</div>
+    <div class="panel">
+      <div class="control">
+        <label>Rows to generate <span class="val" id="rowsVal">200</span></label>
+        <input type="range" id="rowsSlider" min="10" max="2000" step="10" value="200">
+      </div>
+      <div class="control">
+        <label>Variation (noise level) <span class="val" id="noiseVal">0.30</span></label>
+        <input type="range" id="noiseSlider" min="0" max="100" value="30">
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="generateBtn">Generate synthetic data</button>
+      </div>
+      <div class="note">Numeric columns are generated by bootstrap-sampling the real distribution and adding scaled gaussian noise. Categorical columns are sampled to match the real category frequencies. This mirrors the statistical intent of GAN-based synthesis in a lightweight, fully in-browser way — swap in the Python app below for a true trained generator.</div>
+    </div>
+  </section>
+
+  <section id="resultsSection" class="hidden">
+    <div class="eyebrow">Step 4 — Compare real vs synthetic</div>
+    <div class="panel">
+      <div class="score-row">
+        <div class="score-big" id="scoreBig">--%</div>
+        <div class="score-label">Similarity score — how closely synthetic column distributions match the real data. Higher noise lowers this on purpose.</div>
+      </div>
+      <div class="legend">
+        <span><i class="dot real"></i>Real</span>
+        <span><i class="dot syn"></i>Synthetic</span>
+        <select id="columnSelect" style="margin-left:auto;"></select>
+      </div>
+      <canvas id="compareChart"></canvas>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="downloadBtn">Download synthetic CSV</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+let realData = [];
+let syntheticData = [];
+let columns = [];
+let columnTypes = {};
+let columnStats = {};
+let chart = null;
+
+const fileInput = document.getElementById('fileInput');
+const dropzone = document.getElementById('dropzone');
+const sampleBtn = document.getElementById('sampleBtn');
+const fileStatus = document.getElementById('fileStatus');
+const rowsSlider = document.getElementById('rowsSlider');
+const noiseSlider = document.getElementById('noiseSlider');
+const rowsVal = document.getElementById('rowsVal');
+const noiseVal = document.getElementById('noiseVal');
+const generateBtn = document.getElementById('generateBtn');
+const columnSelect = document.getElementById('columnSelect');
+const downloadBtn = document.getElementById('downloadBtn');
+
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault(); dropzone.classList.remove('drag');
+  if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', e => { if (e.target.files.length) handleFile(e.target.files[0]); });
+
+function handleFile(file){
+  fileStatus.textContent = 'Parsing ' + file.name + '...';
+  Papa.parse(file, {
+    header:true, dynamicTyping:true, skipEmptyLines:true,
+    complete: res => {
+      fileStatus.textContent = file.name + ' — ' + res.data.length + ' rows loaded';
+      loadDataset(res.data);
+    }
+  });
+}
+
+sampleBtn.addEventListener('click', () => {
+  const sample = generateSampleDataset(150);
+  fileStatus.textContent = 'Sample dataset loaded — 150 rows';
+  loadDataset(sample);
+});
+
+function generateSampleDataset(n){
+  const rows = [];
+  const cities = ['Chennai','Bengaluru','Hyderabad','Mumbai','Delhi'];
+  for (let i=0;i<n;i++){
+    const age = Math.round(22 + Math.random()*40 + (Math.random()-0.5)*4);
+    const income = Math.round(25000 + Math.random()*70000 + Math.random()*Math.random()*30000);
+    const score = Math.round((age*0.3 + income/2000 + (Math.random()-0.5)*20)*10)/10;
+    rows.push({
+      age: age,
+      income: income,
+      city: cities[Math.floor(Math.random()*cities.length)],
+      credit_score: Math.min(900, Math.max(300, Math.round(500 + score*4))),
+      churn: Math.random() > 0.75 ? 'yes' : 'no'
+    });
+  }
+  return rows;
+}
+
+function loadDataset(rows){
+  realData = rows.filter(r => Object.values(r).some(v => v !== null && v !== ''));
+  columns = Object.keys(realData[0]);
+  detectColumnTypes();
+  computeStats();
+  renderPreview();
+  document.getElementById('previewSection').classList.remove('hidden');
+  document.getElementById('controlSection').classList.remove('hidden');
+  document.getElementById('resultsSection').classList.add('hidden');
+  renderSignature();
+}
+
+function detectColumnTypes(){
+  columnTypes = {};
+  columns.forEach(col => {
+    const vals = realData.map(r => r[col]).filter(v => v !== null && v !== undefined && v !== '');
+    const numeric = vals.every(v => typeof v === 'number' && !isNaN(v));
+    columnTypes[col] = numeric ? 'numeric' : 'categorical';
+  });
+}
+
+function computeStats(){
+  columnStats = {};
+  columns.forEach(col => {
+    const vals = realData.map(r => r[col]).filter(v => v !== null && v !== undefined && v !== '');
+    if (columnTypes[col] === 'numeric'){
+      const mean = vals.reduce((a,b)=>a+b,0) / vals.length;
+      const variance = vals.reduce((a,b)=>a+(b-mean)*(b-mean),0) / vals.length;
+      const std = Math.sqrt(variance);
+      columnStats[col] = { mean, std, min: Math.min(...vals), max: Math.max(...vals), values: vals };
+    } else {
+      const freq = {};
+      vals.forEach(v => { freq[v] = (freq[v]||0)+1; });
+      columnStats[col] = { freq, total: vals.length };
+    }
+  });
+}
+
+function renderPreview(){
+  const table = document.getElementById('previewTable');
+  const rowsToShow = realData.slice(0,6);
+  let html = '<tr>' + columns.map(c=>`<th>${c}</th>`).join('') + '</tr>';
+  rowsToShow.forEach(r => {
+    html += '<tr>' + columns.map(c=>`<td class="mono">${r[c]}</td>`).join('') + '</tr>';
+  });
+  table.innerHTML = html;
+
+  const grid = document.getElementById('statGrid');
+  grid.innerHTML = columns.map(col => {
+    const s = columnStats[col];
+    const summary = columnTypes[col] === 'numeric'
+      ? `mean ${s.mean.toFixed(1)} · sd ${s.std.toFixed(1)}`
+      : `${Object.keys(s.freq).length} categories`;
+    return `<div class="stat-card"><div class="name">${col} <span style="opacity:.6">(${columnTypes[col]})</span></div><div class="val">${summary}</div></div>`;
+  }).join('');
+}
+
+rowsSlider.addEventListener('input', () => rowsVal.textContent = rowsSlider.value);
+noiseSlider.addEventListener('input', () => noiseVal.textContent = (noiseSlider.value/100).toFixed(2));
+
+generateBtn.addEventListener('click', () => {
+  const n = parseInt(rowsSlider.value);
+  const noise = noiseSlider.value/100;
+  syntheticData = generateSynthetic(n, noise);
+  populateColumnSelect();
+  renderComparison(columnSelect.value);
+  renderScore();
+  document.getElementById('resultsSection').classList.remove('hidden');
+  document.getElementById('resultsSection').scrollIntoView({behavior:'smooth', block:'start'});
+});
+
+function gaussianNoise(std){
+  let u=0,v=0;
+  while(u===0) u = Math.random();
+  while(v===0) v = Math.random();
+  return Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*v) * std;
+}
+
+function weightedSample(freq){
+  const entries = Object.entries(freq);
+  const total = entries.reduce((a,[,c])=>a+c,0);
+  let r = Math.random()*total;
+  for (const [key,count] of entries){
+    r -= count;
+    if (r <= 0) return key;
+  }
+  return entries[0][0];
+}
+
+function generateSynthetic(n, noise){
+  const out = [];
+  for (let i=0;i<n;i++){
+    const row = {};
+    columns.forEach(col => {
+      if (columnTypes[col] === 'numeric'){
+        const s = columnStats[col];
+        const base = s.values[Math.floor(Math.random()*s.values.length)];
+        let val = base + gaussianNoise(s.std * noise);
+        val = Math.min(s.max, Math.max(s.min, val));
+        row[col] = Number.isInteger(s.values[0]) ? Math.round(val) : Math.round(val*100)/100;
+      } else {
+        row[col] = weightedSample(columnStats[col].freq);
+      }
+    });
+    out.push(row);
+  }
+  return out;
+}
+
+function populateColumnSelect(){
+  columnSelect.innerHTML = columns.map(c => `<option value="${c}">${c}</option>`).join('');
+}
+
+function renderComparison(col){
+  const ctx = document.getElementById('compareChart').getContext('2d');
+  if (chart) chart.destroy();
+
+  if (columnTypes[col] === 'numeric'){
+    const realVals = columnStats[col].values;
+    const synVals = syntheticData.map(r => r[col]);
+    const min = Math.min(...realVals, ...synVals);
+    const max = Math.max(...realVals, ...synVals);
+    const bins = 10;
+    const width = (max-min)/bins || 1;
+    const labels = Array.from({length:bins}, (_,i)=> (min+i*width).toFixed(0));
+    const realCounts = new Array(bins).fill(0);
+    const synCounts = new Array(bins).fill(0);
+    realVals.forEach(v => { let b = Math.min(bins-1, Math.floor((v-min)/width)); realCounts[b]++; });
+    synVals.forEach(v => { let b = Math.min(bins-1, Math.max(0,Math.floor((v-min)/width))); synCounts[b]++; });
+
+    chart = new Chart(ctx, {
+      type:'bar',
+      data:{ labels, datasets:[
+        {label:'Real', data:realCounts, backgroundColor:'#34D8B8'},
+        {label:'Synthetic', data:synCounts, backgroundColor:'rgba(255,180,84,0.35)', borderColor:'#FFB454', borderWidth:1.5}
+      ]},
+      options: chartOptions()
+    });
+  } else {
+    const realFreq = columnStats[col].freq;
+    const synFreq = {};
+    syntheticData.forEach(r => { synFreq[r[col]] = (synFreq[r[col]]||0)+1; });
+    const labels = Object.keys(realFreq);
+    chart = new Chart(ctx, {
+      type:'bar',
+      data:{ labels, datasets:[
+        {label:'Real', data:labels.map(l=>realFreq[l]||0), backgroundColor:'#34D8B8'},
+        {label:'Synthetic', data:labels.map(l=>synFreq[l]||0), backgroundColor:'rgba(255,180,84,0.35)', borderColor:'#FFB454', borderWidth:1.5}
+      ]},
+      options: chartOptions()
+    });
+  }
+}
+
+function chartOptions(){
+  return {
+    responsive:true,
+    plugins:{ legend:{display:false} },
+    scales:{
+      x:{ ticks:{color:'#9AA4BE', font:{family:'IBM Plex Mono', size:11}}, grid:{color:'#2A3450'} },
+      y:{ ticks:{color:'#9AA4BE', font:{family:'IBM Plex Mono', size:11}}, grid:{color:'#2A3450'} }
+    }
+  };
+}
+
+columnSelect.addEventListener('change', () => renderComparison(columnSelect.value));
+
+function renderScore(){
+  let scores = [];
+  columns.forEach(col => {
+    if (columnTypes[col] === 'numeric'){
+      const s = columnStats[col];
+      const synVals = syntheticData.map(r=>r[col]);
+      const synMean = synVals.reduce((a,b)=>a+b,0)/synVals.length;
+      const synStd = Math.sqrt(synVals.reduce((a,b)=>a+(b-synMean)*(b-synMean),0)/synVals.length);
+      const meanDiff = Math.abs(s.mean-synMean) / (Math.abs(s.mean)+1e-6);
+      const stdDiff = Math.abs(s.std-synStd) / (Math.abs(s.std)+1e-6);
+      scores.push(Math.max(0, 1 - (meanDiff+stdDiff)/2));
+    } else {
+      const realFreq = columnStats[col].freq, total = columnStats[col].total;
+      const synFreq = {};
+      syntheticData.forEach(r => { synFreq[r[col]] = (synFreq[r[col]]||0)+1; });
+      const synTotal = syntheticData.length;
+      let tv = 0;
+      const keys = new Set([...Object.keys(realFreq), ...Object.keys(synFreq)]);
+      keys.forEach(k => { tv += Math.abs((realFreq[k]||0)/total - (synFreq[k]||0)/synTotal); });
+      scores.push(Math.max(0, 1 - tv/2));
+    }
+  });
+  const avg = scores.reduce((a,b)=>a+b,0)/scores.length;
+  document.getElementById('scoreBig').textContent = Math.round(avg*100) + '%';
+}
+
+downloadBtn.addEventListener('click', () => {
+  const csv = Papa.unparse(syntheticData);
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'synthetic_data.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+function renderSignature(){
+  const realG = document.getElementById('sig-real');
+  const synG = document.getElementById('sig-syn');
+  realG.innerHTML=''; synG.innerHTML='';
+  for (let i=0;i<9;i++){
+    const x = 15 + (i%3)*30 + Math.random()*10;
+    const y = 15 + Math.floor(i/3)*30 + Math.random()*10;
+    const c1 = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c1.setAttribute('cx', x); c1.setAttribute('cy', y); c1.setAttribute('r', 4);
+    c1.setAttribute('fill', '#34D8B8'); c1.setAttribute('opacity', '0.85');
+    realG.appendChild(c1);
+    const c2 = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c2.setAttribute('cx', x+7+Math.random()*6); c2.setAttribute('cy', y+5+Math.random()*6); c2.setAttribute('r', 4);
+    c2.setAttribute('fill', 'none'); c2.setAttribute('stroke', '#FFB454'); c2.setAttribute('stroke-width','1.5');
+    synG.appendChild(c2);
+  }
+}
+renderSignature();
+</script>
+</body>
+</html>
